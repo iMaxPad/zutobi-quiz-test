@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traffic Quiz App</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Animations */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .animate-shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes slide-up {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slide-up 0.3s ease-out forwards;
+        }
+
+        @keyframes fade-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-fade-in {
+            animation: fade-in 0.5s ease-out forwards;
+        }
+        
+        /* Circle Progress Transition */
+        .circle-progress {
+            transition: stroke-dashoffset 0.1s linear;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50 text-gray-800 flex items-center justify-center p-4">
+
+    <!-- Main App Container -->
+    <div id="app-container" class="max-w-md w-full bg-white rounded-[2rem] shadow-2xl shadow-gray-200 overflow-hidden flex flex-col min-h-[650px] border border-white transition-all duration-300 relative">
+        <!-- Content will be injected here by JavaScript -->
+    </div>
+
+    <script>
+        // --- DATA & STATE ---
+        const state = {
+            currentStep: 0, // 0-2: Quiz, 3: Analyzing, 4: Results, 5: Trust, 6: Paywall
+            isAnswered: false,
+            isCorrect: false,
+            selectedOptionId: null,
+            score: 0
+        };
+
+        const questions = [
+            {
+                id: 1,
+                title: "Пріоритет проїзду",
+                question: "Яка машина повинна проїхати першою?",
+                subText: "Which car should pass first?",
+                visualHTML: `
+                    <div class="relative w-64 h-64 bg-gray-800 rounded-xl overflow-hidden shadow-inner border-4 border-gray-700 mx-auto ring-4 ring-gray-100">
+                        <div class="absolute top-0 bottom-0 left-1/2 w-20 bg-gray-600 -translate-x-1/2 border-x-2 border-dashed border-gray-500"></div>
+                        <div class="absolute left-0 right-0 top-1/2 h-20 bg-gray-600 -translate-y-1/2 border-y-2 border-dashed border-gray-500"></div>
+                        <div class="absolute bottom-2 left-1/2 -translate-x-1/2 flex flex-col items-center animate-pulse">
+                            <i data-lucide="car" class="w-8 h-8 text-white fill-current"></i>
+                            <div class="w-1 h-8 bg-green-400/50 mt-1"></div>
+                        </div>
+                        <div class="absolute top-2 left-1/2 -translate-x-1/2 flex flex-col items-center">
+                            <i data-lucide="car" class="w-8 h-8 text-black fill-current stroke-white"></i>
+                            <i data-lucide="rotate-cw" class="w-4 h-4 text-yellow-400 absolute -right-4 top-2 animate-bounce"></i>
+                            <div class="absolute top-8 left-0 w-8 h-8 border-l-2 border-b-2 border-yellow-400/50 rounded-bl-full transform rotate-45 origin-top-left"></div>
+                        </div>
+                    </div>
+                `,
+                options: [
+                    { id: 'A', text: "🖤 Чорна машина (The Black Car)", isCorrect: false },
+                    { id: 'B', text: "🤍 Біла машина (The White Car)", isCorrect: true }
+                ],
+                explanation: "Біла машина їде прямо, а чорна повертає ліворуч. Зазвичай транспорт, що повертає ліворуч, має пропустити зустрічний транспорт, який рухається прямо."
+            },
+            {
+                id: 2,
+                title: "Траєкторія повороту",
+                question: "Який поворот є правильним?",
+                subText: "Which turn is correct?",
+                visualHTML: `
+                    <div class="relative w-64 h-64 bg-gray-800 rounded-xl overflow-hidden shadow-inner border-4 border-gray-700 mx-auto flex items-end justify-center pb-4 ring-4 ring-gray-100">
+                        <div class="absolute bottom-0 w-32 h-full bg-gray-600 border-r-2 border-dashed border-gray-500 left-10"></div>
+                        <div class="absolute bottom-0 left-0 w-full h-24 bg-gray-600 border-t-2 border-dashed border-gray-500"></div>
+                        <div class="absolute bottom-24 left-42 w-full h-full bg-gray-800 rounded-bl-[80px] border-b-4 border-l-4 border-gray-500 z-10"></div>
+                        <div class="absolute bottom-0 left-20 z-20">
+                             <i data-lucide="car" class="w-7 h-7 text-yellow-400 fill-current"></i>
+                        </div>
+                        <svg class="absolute top-0 left-0 w-full h-full z-10 pointer-events-none">
+                            <path d="M 90 250 Q 90 100 240 80" fill="none" stroke="black" stroke-width="4" stroke-dasharray="5,5" />
+                            <text x="220" y="70" fill="white" font-size="12">C</text>
+                            <path d="M 80 250 Q 80 180 140 220" fill="none" stroke="white" stroke-width="4" stroke-dasharray="5,5" opacity="0.5" />
+                            <text x="150" y="220" fill="white" font-size="12">A</text>
+                            <path d="M 85 250 Q 85 170 240 170" fill="none" stroke="#3b82f6" stroke-width="5" />
+                            <text x="220" y="160" fill="#3b82f6" font-weight="bold" font-size="14">B</text>
+                        </svg>
+                    </div>
+                `,
+                options: [
+                    { id: 'A', text: "⚪️ Біла (The White)", isCorrect: false },
+                    { id: 'B', text: "🔵 Синя (The Blue)", isCorrect: true },
+                    { id: 'C', text: "⚫️ Чорна (The Black)", isCorrect: false }
+                ],
+                explanation: "Синя лінія показує поворот у найближчу смугу, що є правильним виконанням маневру. Інші траєкторії ведуть одразу в дальні смуги, що часто є порушенням."
+            },
+            {
+                id: 3,
+                title: "Обгін шкільного автобуса",
+                question: "Чи безпечний обгін у цій ситуації?",
+                subText: "Is passing safe in this situation?",
+                visualHTML: `
+                    <div class="relative w-64 h-64 bg-gray-800 rounded-xl overflow-hidden shadow-inner border-4 border-gray-700 mx-auto ring-4 ring-gray-100">
+                        <div class="absolute top-0 bottom-0 left-1/2 w-32 bg-gray-600 -translate-x-1/2 border-l-2 border-yellow-500 border-r-2 border-white"></div>
+                        <div class="absolute top-10 left-1/2 ml-2 flex items-center">
+                            <i data-lucide="bus" class="w-12 h-12 text-yellow-500 fill-yellow-500 stroke-black"></i>
+                            <div class="absolute -left-6 bg-red-600 text-white text-[8px] font-bold w-6 h-6 flex items-center justify-center rounded-full border border-white animate-pulse">STOP</div>
+                        </div>
+                        <div class="absolute bottom-10 left-1/2 -ml-12 opacity-80">
+                            <i data-lucide="car" class="w-8 h-8 text-blue-400 fill-current"></i>
+                            <div class="absolute -top-6 left-2 animate-bounce">
+                                <i data-lucide="alert-octagon" class="w-5 h-5 text-red-500"></i>
+                            </div>
+                        </div>
+                    </div>
+                `,
+                options: [
+                    { id: 'A', text: "🏎️ Так (Yes, passing is safe)", isCorrect: false },
+                    { id: 'B', text: "🛑 Ні (No, passing is not safe)", isCorrect: true }
+                ],
+                explanation: "Шкільний автобус стоїть із висунутим знаком 'STOP', що забороняє обгін для безпеки дітей."
+            }
+        ];
+
+        // --- RENDER FUNCTIONS ---
+
+        function renderApp() {
+            const container = document.getElementById('app-container');
+            container.innerHTML = '';
+            container.className = "max-w-md w-full bg-white rounded-[2rem] shadow-2xl shadow-gray-200 overflow-hidden flex flex-col min-h-[650px] border border-white transition-all duration-300 relative"; // Reset shake class
+
+            if (state.currentStep < 3) {
+                renderQuizStep(container);
+            } else if (state.currentStep === 3) {
+                renderAnalyzingScreen(container);
+            } else if (state.currentStep === 4) {
+                renderResultsScreen(container);
+            } else if (state.currentStep === 5) {
+                renderTrustScreen(container);
+            } else if (state.currentStep === 6) {
+                renderPaywallScreen(container);
+            }
+
+            // Refresh icons after every render
+            lucide.createIcons();
+        }
+
+        // 1. QUIZ STEP RENDERER
+        function renderQuizStep(container) {
+            const q = questions[state.currentStep];
+            const progressPercent = Math.round(((state.currentStep + 1) / questions.length) * 100);
+
+            let optionsHTML = q.options.map(opt => {
+                let stateClass = "border-gray-100 bg-white text-gray-700 shadow-sm hover:border-blue-200 hover:shadow-md hover:scale-[1.02] active:scale-95 cursor-pointer";
+                let iconHTML = '';
+
+                if (state.isAnswered) {
+                    if (opt.id === state.selectedOptionId) {
+                        if (opt.isCorrect) {
+                            stateClass = "border-green-500 bg-green-50 text-green-800 shadow-md";
+                            iconHTML = `<i data-lucide="check-circle" class="w-6 h-6 text-green-600"></i>`;
+                        } else {
+                            stateClass = "border-red-500 bg-red-50 text-red-800 shadow-md";
+                            iconHTML = `<i data-lucide="x-circle" class="w-6 h-6 text-red-500"></i>`;
+                        }
+                    } else if (opt.isCorrect) {
+                        stateClass = "border-green-500 bg-green-50/50 text-green-700/80 border-dashed";
+                    } else {
+                        stateClass = "opacity-40 border-gray-100 bg-gray-50 cursor-default";
+                    }
+                }
+
+                return `
+                    <button 
+                        onclick="handleOptionClick('${opt.id}', ${opt.isCorrect})"
+                        class="w-full text-left p-5 rounded-2xl border-2 transition-all duration-200 flex justify-between items-center ${stateClass}"
+                        ${state.isAnswered ? 'disabled' : ''}
+                    >
+                        <span class="font-semibold text-lg">${opt.text}</span>
+                        ${iconHTML}
+                    </button>
+                `;
+            }).join('');
+
+            const explanationHTML = state.isAnswered ? `
+                <div class="bg-white border-t border-gray-100 p-6 animate-slide-up shadow-[0_-5px_20px_rgba(0,0,0,0.05)] z-10 mt-auto">
+                    <div class="mb-4 text-sm p-4 rounded-xl border-l-4 ${state.isCorrect ? 'bg-green-50 border-green-500 text-green-800' : 'bg-red-50 border-red-500 text-red-800'}">
+                        <span class="font-bold block mb-1 text-base">${state.isCorrect ? '🎉 Чудово!' : '⚠️ Неправильно.'}</span>
+                        ${q.explanation}
+                    </div>
+                    <button 
+                        onclick="nextStep()"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 transition flex items-center justify-center gap-2 transform active:scale-95"
+                    >
+                        Далі <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            ` : '';
+
+            container.innerHTML = `
+                <!-- Header -->
+                <div class="p-8 pb-4">
+                    <div class="flex justify-between items-center text-sm text-gray-400 mb-3">
+                        <span class="uppercase tracking-widest font-bold text-xs text-gray-500">Питання ${state.currentStep + 1} з ${questions.length}</span>
+                        <span class="text-blue-600 font-bold bg-blue-50 px-2 py-1 rounded-lg">${progressPercent}%</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-3 rounded-full overflow-hidden">
+                        <div class="bg-blue-500 h-full rounded-full transition-all duration-500 ease-out shadow-[0_0_10px_rgba(59,130,246,0.5)]" style="width: ${progressPercent}%"></div>
+                    </div>
+                </div>
+
+                <!-- Visual -->
+                <div class="flex-1 flex flex-col items-center justify-center p-4">
+                    <h2 class="text-2xl font-extrabold mb-1 text-center text-gray-900">${q.title}</h2>
+                    <p class="text-gray-500 text-sm mb-6 text-center">${q.subText}</p>
+                    ${q.visualHTML}
+                    <div class="mt-8 text-center px-4">
+                        <h3 class="text-xl font-bold leading-tight text-gray-800">${q.question}</h3>
+                    </div>
+                </div>
+
+                <!-- Options -->
+                <div class="p-8 pt-0 space-y-3 pb-6">
+                    ${optionsHTML}
+                </div>
+
+                ${explanationHTML}
+            `;
+        }
+
+        // 2. ANALYZING SCREEN RENDERER
+        function renderAnalyzingScreen(container) {
+            container.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-full p-8 text-center animate-fade-in flex-grow">
+                    <div class="relative w-32 h-32 mb-8">
+                        <svg class="w-full h-full transform -rotate-90">
+                            <circle cx="64" cy="64" r="60" stroke="#f3f4f6" stroke-width="8" fill="none" />
+                            <circle 
+                                id="analyze-circle"
+                                cx="64" cy="64" r="60" 
+                                stroke="#3b82f6" 
+                                stroke-width="8" 
+                                fill="none" 
+                                stroke-dasharray="377" 
+                                stroke-dashoffset="377"
+                                class="circle-progress"
+                            />
+                        </svg>
+                        <div class="absolute inset-0 flex items-center justify-center text-xl font-bold text-blue-600">
+                            <span id="analyze-percent">0</span>%
+                        </div>
+                    </div>
+                    <h2 id="analyze-text" class="text-2xl font-bold mb-2 text-gray-800 min-h-[64px] transition-all">Аналізуємо ваші відповіді...</h2>
+                    
+                    <div class="w-full max-w-xs space-y-3 mt-8" id="analyze-steps">
+                        <!-- Steps injected by JS -->
+                    </div>
+                </div>
+            `;
+            
+            // Start Animation Logic
+            startAnalyzingAnimation();
+        }
+
+        // 3. RESULTS SCREEN RENDERER
+        function renderResultsScreen(container) {
+            container.innerHTML = `
+                <div class="flex flex-col h-full p-6 animate-fade-in flex-grow">
+                    <div class="text-center mb-6 mt-4">
+                        <div class="inline-block p-2 bg-orange-100 text-orange-600 rounded-full mb-3">
+                            <i data-lucide="activity" class="w-6 h-6"></i>
+                        </div>
+                        <h2 class="text-2xl font-extrabold text-gray-900">Ваш профіль водія</h2>
+                        <p class="text-gray-500 text-sm">Ми порівняли вас із середнім учнем автошколи.</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 shadow-sm mb-6">
+                        <h3 class="font-bold text-gray-700 mb-4 flex items-center gap-2">
+                            <i data-lucide="bar-chart-2" class="w-5 h-5 text-blue-500"></i> Рівень підготовки
+                        </h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-semibold text-gray-600">Середній учень</span>
+                                    <span class="text-gray-400">45%</span>
+                                </div>
+                                <div class="w-full bg-gray-100 h-3 rounded-full">
+                                    <div class="h-full bg-gray-400 rounded-full w-[45%]"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-bold text-blue-600">Ви (Поточний)</span>
+                                    <span class="text-blue-600 font-bold">65%</span>
+                                </div>
+                                <div class="w-full bg-gray-100 h-3 rounded-full">
+                                    <div class="h-full bg-blue-500 rounded-full w-[65%] shadow-sm shadow-blue-200"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="font-bold text-green-600">Ви (Після курсу)</span>
+                                    <span class="text-green-600 font-bold">98%</span>
+                                </div>
+                                <div class="w-full bg-gray-100 h-3 rounded-full relative overflow-hidden">
+                                   <div class="absolute inset-0 bg-gray-100 w-full"></div>
+                                   <div class="h-full bg-green-500 rounded-full w-[98%] relative z-10 animate-pulse"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-red-50 border border-red-100 rounded-xl p-4 mb-6">
+                        <h4 class="text-red-800 font-bold text-sm mb-1 flex items-center gap-2">
+                            <i data-lucide="alert-octagon" class="w-4 h-4"></i>
+                            Виявлено проблему:
+                        </h4>
+                        <p class="text-red-700/80 text-xs leading-relaxed">
+                            Ваші відповіді вказують на невпевненість у складних розв'язках. Це причина 40% ДТП серед новачків.
+                        </p>
+                    </div>
+
+                    <button 
+                        onclick="nextStep()"
+                        class="mt-auto w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-blue-200 transition transform active:scale-95 flex justify-center items-center gap-2"
+                    >
+                        Отримати план навчання <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        // 4. TRUST SCREEN RENDERER
+        function renderTrustScreen(container) {
+            container.innerHTML = `
+                <div class="flex flex-col h-full p-6 animate-fade-in relative overflow-hidden flex-grow">
+                    <div class="absolute top-0 right-0 w-64 h-64 bg-yellow-100 rounded-full mix-blend-multiply filter blur-3xl opacity-30 -translate-y-1/2 translate-x-1/2"></div>
+
+                    <div class="text-center mb-6 relative z-10 mt-8">
+                        <h2 class="text-2xl font-extrabold text-gray-900 mb-2">Чому нам довіряють?</h2>
+                        <div class="flex justify-center items-center gap-1">
+                            <i data-lucide="star" class="w-5 h-5 text-yellow-400 fill-current"></i>
+                            <i data-lucide="star" class="w-5 h-5 text-yellow-400 fill-current"></i>
+                            <i data-lucide="star" class="w-5 h-5 text-yellow-400 fill-current"></i>
+                            <i data-lucide="star" class="w-5 h-5 text-yellow-400 fill-current"></i>
+                            <i data-lucide="star" class="w-5 h-5 text-yellow-400 fill-current"></i>
+                            <span class="ml-2 font-bold text-gray-700">4.9/5</span>
+                        </div>
+                        <p class="text-xs text-gray-400 mt-1">на основі 12,000+ відгуків</p>
+                    </div>
+
+                    <div class="space-y-4 mb-6 relative z-10">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-xs">ОЛ</div>
+                                <div>
+                                    <p class="font-bold text-sm text-gray-800">Олена Л.</p>
+                                    <p class="text-[10px] text-gray-400">Київ • Склала з 1-го разу</p>
+                                </div>
+                            </div>
+                            <p class="text-gray-600 text-xs italic">
+                                "Завдяки візуалізаціям нарешті зрозуміла, як проїжджати складні перехрестя. Реально допомогло на іспиті!"
+                            </p>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                            <div class="flex items-center gap-3 mb-2">
+                                <div class="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center text-green-600 font-bold text-xs">МК</div>
+                                <div>
+                                    <p class="font-bold text-sm text-gray-800">Максим К.</p>
+                                    <p class="text-[10px] text-gray-400">Львів • Водій-початківець</p>
+                                </div>
+                            </div>
+                            <p class="text-gray-600 text-xs italic">
+                                "Дуже зручно, що все пояснюється простою мовою. Картинки топ, все зрозуміло без зайвого тексту."
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-6 relative z-10">
+                        <div class="flex flex-col items-center p-3 bg-gray-50 rounded-xl">
+                            <i data-lucide="users" class="w-6 h-6 text-blue-500 mb-1"></i>
+                            <span class="text-xs font-bold text-gray-700">15k+ Учнів</span>
+                        </div>
+                        <div class="flex flex-col items-center p-3 bg-gray-50 rounded-xl">
+                            <i data-lucide="lock" class="w-6 h-6 text-green-500 mb-1"></i>
+                            <span class="text-xs font-bold text-gray-700">Оновлення 2025</span>
+                        </div>
+                    </div>
+
+                    <button 
+                        onclick="nextStep()"
+                        class="mt-auto w-full bg-gradient-to-r from-yellow-400 to-orange-500 text-white font-bold py-4 rounded-xl shadow-lg shadow-orange-200 transition transform active:scale-95"
+                    >
+                        Перейти до тарифів
+                    </button>
+                </div>
+            `;
+        }
+
+        // 5. PAYWALL SCREEN RENDERER
+        function renderPaywallScreen(container) {
+            container.innerHTML = `
+                <div class="min-h-full flex flex-col items-center justify-center p-6 animate-fade-in relative w-full flex-grow">
+                     <div class="absolute top-0 right-0 w-40 h-40 bg-purple-200 rounded-full mix-blend-multiply filter blur-3xl opacity-50 animate-pulse"></div>
+                    <div class="absolute bottom-0 left-0 w-40 h-40 bg-blue-200 rounded-full mix-blend-multiply filter blur-3xl opacity-50 animate-pulse"></div>
+
+                    <div class="text-center mb-8 relative z-10 mt-6">
+                        <div class="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-tr from-yellow-400 to-orange-500 rounded-full mb-4 shadow-lg shadow-orange-200">
+                            <i data-lucide="star" class="w-8 h-8 text-white fill-current"></i>
+                        </div>
+                        <h2 class="text-3xl font-extrabold mb-2 text-gray-800">Відкрийте повний курс</h2>
+                        <p class="text-gray-500">Станьте впевненим водієм вже сьогодні!</p>
+                    </div>
+
+                    <div class="space-y-4 relative z-10 w-full">
+                        <!-- Package 1 -->
+                        <div class="p-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-300 hover:shadow-lg transition cursor-pointer flex justify-between items-center group">
+                            <div class="flex items-center gap-3">
+                                <div class="p-2 bg-gray-100 text-gray-600 rounded-xl group-hover:bg-gray-200 transition">
+                                    <i data-lucide="shield" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-gray-800">Тиждень</h3>
+                                    <p class="text-xs text-gray-500">Спробувати сили</p>
+                                </div>
+                            </div>
+                            <span class="font-bold text-lg text-gray-900">99 ₴</span>
+                        </div>
+
+                        <!-- Package 2 -->
+                        <div class="p-4 rounded-2xl border-2 border-yellow-400 bg-orange-50/50 cursor-pointer flex justify-between items-center transform scale-105 shadow-xl shadow-orange-100 relative">
+                            <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-yellow-400 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">
+                                Найпопулярніший
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="p-2 bg-yellow-100 text-yellow-600 rounded-xl">
+                                    <i data-lucide="zap" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-gray-900">1 Місяць</h3>
+                                    <p class="text-xs text-gray-600">Повний доступ</p>
+                                </div>
+                            </div>
+                            <span class="font-bold text-2xl text-gray-900">199 ₴</span>
+                        </div>
+
+                        <!-- Package 3 -->
+                        <div class="p-4 rounded-2xl border border-gray-200 bg-white hover:border-gray-300 hover:shadow-lg transition cursor-pointer flex justify-between items-center group">
+                            <div class="flex items-center gap-3">
+                                <div class="p-2 bg-gray-100 text-gray-600 rounded-xl group-hover:bg-gray-200 transition">
+                                    <i data-lucide="star" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-gray-800">Назавжди</h3>
+                                    <p class="text-xs text-gray-500">Без обмежень</p>
+                                </div>
+                            </div>
+                            <span class="font-bold text-lg text-gray-900">499 ₴</span>
+                        </div>
+                    </div>
+
+                    <button class="w-full mt-8 bg-gradient-to-r from-blue-600 to-purple-600 text-white font-bold py-4 rounded-2xl shadow-xl shadow-blue-200 hover:shadow-blue-300 transition transform hover:-translate-y-1 active:scale-95">
+                        Продовжити
+                    </button>
+                    
+                    <p class="text-center text-xs text-gray-400 mt-4 mb-2">Безпечна оплата. Можливість скасування в будь-який час.</p>
+                </div>
+            `;
+        }
+
+
+        // --- LOGIC ---
+
+        function handleOptionClick(optionId, isCorrect) {
+            if (state.isAnswered) return;
+
+            state.selectedOptionId = optionId;
+            state.isAnswered = true;
+            state.isCorrect = isCorrect;
+
+            renderApp();
+
+            if (!isCorrect) {
+                // Trigger shake animation
+                const container = document.getElementById('app-container');
+                container.classList.add('animate-shake');
+                setTimeout(() => container.classList.remove('animate-shake'), 400);
+            }
+        }
+
+        function nextStep() {
+            state.isAnswered = false;
+            state.isCorrect = false;
+            state.selectedOptionId = null;
+            state.currentStep++;
+            renderApp();
+        }
+
+        function startAnalyzingAnimation() {
+            let progress = 0;
+            const texts = [
+                "Аналізуємо ваші відповіді...",
+                "Визначаємо стиль водіння...",
+                "Порівнюємо з 10,000+ водіїв...",
+                "Створюємо персональний план..."
+            ];
+            
+            const circle = document.getElementById('analyze-circle');
+            const percentText = document.getElementById('analyze-percent');
+            const statusText = document.getElementById('analyze-text');
+            const stepsContainer = document.getElementById('analyze-steps');
+            
+            const totalDash = 377;
+            
+            const interval = setInterval(() => {
+                progress += 1;
+                
+                // Update visuals
+                if (circle) circle.style.strokeDashoffset = totalDash - (totalDash * progress) / 100;
+                if (percentText) percentText.textContent = progress;
+                
+                // Update text
+                const textIndex = Math.min(Math.floor(progress / 25), texts.length - 1);
+                if (statusText) statusText.textContent = texts[textIndex];
+
+                // Render steps checklist
+                if (stepsContainer) {
+                    stepsContainer.innerHTML = `
+                        <div class="flex items-center gap-3 p-3 rounded-xl transition-all ${progress > 25 ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-400'}">
+                            ${progress > 25 ? '<i data-lucide="check-circle" class="w-5 h-5"></i>' : '<div class="w-5 h-5 rounded-full border-2 border-gray-300"></div>'}
+                            <span class="font-medium">Знання правил</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 rounded-xl transition-all ${progress > 50 ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-400'}">
+                             ${progress > 50 ? '<i data-lucide="check-circle" class="w-5 h-5"></i>' : '<div class="w-5 h-5 rounded-full border-2 border-gray-300"></div>'}
+                            <span class="font-medium">Безпека маневрів</span>
+                        </div>
+                        <div class="flex items-center gap-3 p-3 rounded-xl transition-all ${progress > 80 ? 'bg-green-50 text-green-700' : 'bg-gray-50 text-gray-400'}">
+                             ${progress > 80 ? '<i data-lucide="check-circle" class="w-5 h-5"></i>' : '<div class="w-5 h-5 rounded-full border-2 border-gray-300"></div>'}
+                            <span class="font-medium">Персональний план</span>
+                        </div>
+                    `;
+                    lucide.createIcons();
+                }
+
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => nextStep(), 500);
+                }
+            }, 40);
+        }
+
+        // Initialize App
+        renderApp();
+        
+    </script>
+</body>
+</html>
